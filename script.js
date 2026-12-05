@@ -1,277 +1,494 @@
-let heatTime = 2000; // 2 seconds
+let heatTime = 5000;
+let heatSpeed = 1; // Speed level of heat generation
+const heatWorkerBaseRate = 0.575;
+let heatEfficiency = 0.6;
+let heatEfficiencyLV = 1;
+let heatEfficiencyREQ = 10;
 let heatAmount = 0;
 let maxHeat = 10;
-let firstTen = false; // Declare the new flag
-let upSpeedreq = 10; // New variable for Job Speed requirement
-let capacityreq = 10; // New variable for Capacity requirement
-const collapsibleContainer = document.querySelector('.collapsible-container');
-const collapsibleButton = document.querySelector('.collapsible');
-const collapsibleContent = document.querySelector('.collapsible-content');
+let heatGenerationInProgress = false;
+let firstTen = false;
+let tankLine = 0;
+let upSpeedreq = 1; // initial upgrade cost is 1
+let capacityreq = 10; // Capacity requirement in tanks
 
-let tankTime = 3000; // 3 seconds
-let tankAmount = 9;
+let tankTime = 10000;
+let tankSpeed = 1;
+let tankUpreq = 5;
+let tankAutomationRate = 1000 / tankTime;
+let tankAmount = 0;
 let maxTanks = 10;
+let tankGenerationInProgress = false;
+let tankProgress = 0;
 
-document.querySelector('.heat-button').addEventListener('click', heatGenerate);
-document.querySelector('.tank-button').addEventListener('click', tankGenerate);
+let stationAmount = 0;
+let maxStations = 5;
+let stationTime = 20000;
+let stationSpeed = 1;
+let stationUpreq = 5;
+let stationGenerationInProgress = false;
+let stationUnlocked = false;
 
-// Activate heat button when Spacebar key is pressed
-document.addEventListener('keydown', (event) => {
-    if (event.code === 'Space' && !document.querySelector('.heat-button').disabled) {
-        heatGenerate();
+let fluidUnlocked = false;
+let fluidAmount = 0;
+const fluidHeatCost = 20;
+let fluidSpeed = 1;
+let fluidTime = 30000 / Math.log2(fluidSpeed + 1);
+let fluidGenerationInProgress = false;
+
+let automationTimer = null;
+const automationTickTime = 100;
+
+const dom = {
+    heatButton: document.querySelector('[data-resource="heat"] [data-action="generate"]'),
+    tankButton: document.querySelector('[data-resource="tank"] [data-action="generate"]'),
+    stationButton: document.querySelector('[data-resource="station"] [data-action="generate"]'),
+    fluidButton: document.querySelector('[data-resource="fluid"] [data-action="generate"]'),
+    jobSpeedButton: document.querySelector('[data-upgrade="speed"][data-resource="heat"]'),
+    heatCapacityButton: document.querySelector('[data-upgrade="capacity"][data-resource="heat"]'),
+    tankSpeedButton: document.querySelector('[data-upgrade="speed"][data-resource="tank"]'),
+    tankCapacityButton: document.querySelector('[data-upgrade="capacity"][data-resource="tank"]'),
+    stationSpeedButton: document.querySelector('[data-upgrade="speed"][data-resource="station"]'),
+    itemCount: document.querySelector('[data-resource-count="heat"]'),
+    itemBar: document.querySelector('[data-resource-bar="heat"]'),
+    loadingBar: document.querySelector('[data-loading-bar="heat"]'),
+    tankCount: document.querySelector('[data-resource-count="tank"]'),
+    tankBar: document.querySelector('[data-resource-bar="tank"]'),
+    tankLoadingBar: document.querySelector('[data-loading-bar="tank"]'),
+    stationCount: document.querySelector('[data-resource-count="station"]'),
+    stationBar: document.querySelector('[data-resource-bar="station"]'),
+    stationLoadingBar: document.querySelector('[data-loading-bar="station"]'),
+    fluidCount: document.querySelector('[data-resource-count="fluid"]'),
+    fluidLoadingBar: document.querySelector('[data-loading-bar="fluid"]'),
+    jobSpeedLabel: document.querySelector('[data-upgrade-label="speed"][data-resource="heat"]'),
+    heatCapacityLabel: document.querySelector('[data-upgrade-label="capacity"][data-resource="heat"]'),
+    tankSpeedLabel: document.querySelector('[data-upgrade-label="speed"][data-resource="tank"]'),
+    tankCapacityLabel: document.querySelector('[data-upgrade-label="capacity"][data-resource="tank"]'),
+    stationSpeedLabel: document.querySelector('[data-upgrade-label="speed"][data-resource="station"]'),
+    tanksGroup: document.querySelector('.production-group[data-resource="tank"]'),
+    tankProductionDetails: document.querySelector('[data-resource-details="tank"]'),
+    stationGroup: document.querySelector('.production-group[data-resource="station"]'),
+    stationProductionDetails: document.querySelector('[data-resource-details="station"]'),
+    fluidGroup: document.querySelector('.production-group[data-resource="fluid"]'),
+    fluidProductionDetails: document.querySelector('[data-resource-details="fluid"]'),
+    armoryTabButton: document.querySelector('.tab-button[data-tab="armory-tab"]'),
+    tabButtons: document.querySelectorAll('.tab-button'),
+    tabContents: document.querySelectorAll('.tab-content'),
+    loadingBars: document.querySelectorAll('[data-loading-bar], .worker-loading-bar')
+};
+
+const speedUpgrades = {
+    heat: {
+        canAfford: () => heatAmount >= upSpeedreq,
+        getCost: () => upSpeedreq,
+        button: dom.jobSpeedButton,
+        label: dom.jobSpeedLabel,
+        apply() {
+            heatSpeed += 1;
+            upSpeedreq = Math.round(Math.pow(1.05, heatSpeed) * 100) / 100;
+            heatTime = 5000 / Math.log2(heatSpeed + 1);
+            console.log(`Job speed upgraded! New heat time: ${heatTime}ms`);
+            return { time: heatTime, cost: upSpeedreq, title: 'Heat Generation', costTitle: 'Upgrade Needs' };
+        }
+    },
+    tank: {
+        canAfford: () => heatAmount >= tankUpreq,
+        getCost: () => tankUpreq,
+        button: dom.tankSpeedButton,
+        label: dom.tankSpeedLabel,
+        apply() {
+            tankSpeed += 1;
+            tankUpreq = Math.round(5 * Math.pow(1.3, tankSpeed - 1) * 100) / 100;
+            tankTime = 10000 / Math.log2(tankSpeed + 1);
+            tankAutomationRate = 1000 / tankTime;
+            return { time: tankTime, cost: tankUpreq, title: 'Tank generation', costTitle: 'Upgrade needs' };
+        }
+    },
+    station: {
+        canAfford: () => heatAmount >= stationUpreq,
+        getCost: () => stationUpreq,
+        button: dom.stationSpeedButton,
+        label: dom.stationSpeedLabel,
+        apply() {
+            stationSpeed += 1;
+            stationUpreq = Math.round(5 * Math.pow(1.3, stationSpeed - 1) * 100) / 100;
+            stationTime = 20000 / Math.log2(stationSpeed + 1);
+            return { time: stationTime, cost: stationUpreq, title: 'Station generation', costTitle: 'Upgrade needs' };
+        }
     }
-});
-// Activate tank button when "T" key is pressed
+};
+
+dom.heatButton.addEventListener('click', heatGenerate);
+dom.tankButton.addEventListener('click', tankGenerate);
+dom.stationButton.addEventListener('click', stationGenerate);
+dom.fluidButton.addEventListener('click', fluidGenerate);
+dom.jobSpeedButton.addEventListener('click', jobSpeedUP);
+dom.heatCapacityButton.addEventListener('click', increaseHeatcap);
+dom.tankSpeedButton.addEventListener('click', tankSpeedUP);
+dom.tankCapacityButton.addEventListener('click', increaseTankCapacity);
+dom.stationSpeedButton.addEventListener('click', stationSpeedUP);
+
+// Hotkeys: Spacebar for Heat, 'T' for Tank
 document.addEventListener('keydown', (event) => {
-    if (event.code === 'KeyT' && !document.querySelector('.tank-button').disabled) {
+    if (event.code === 'Space' && !dom.heatButton.disabled) {
+        heatGenerate();
+    } else if (event.code === 'KeyT' && !dom.tankButton.disabled) {
         tankGenerate();
     }
 });
 
-// Toggle collapsible content visibility
-collapsibleButton.addEventListener('click', () => {
-    collapsibleContainer.classList.toggle('hidden');
-    collapsibleContent.classList.toggle('hidden');
-});
-
-
-document.querySelector('.collapsible-content button:nth-child(1)').addEventListener('click', jobSpeedUP);
-document.querySelector('.collapsible-content button:nth-child(3)').addEventListener('click', increaseHeatcap);
-
-document.querySelectorAll('.tab-button').forEach(button => {
+dom.tabButtons.forEach(button => {
     button.addEventListener('click', () => {
-        document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
-        document.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden'));
+        dom.tabButtons.forEach(btn => btn.classList.remove('active'));
+        dom.tabContents.forEach(tab => tab.classList.add('hidden'));
 
         button.classList.add('active');
         document.getElementById(button.dataset.tab).classList.remove('hidden');
+        document.dispatchEvent(new CustomEvent('gameTabChanged', {
+            detail: { tabId: button.dataset.tab }
+        }));
+
+        // Ensure loading bars retain their state
+        dom.loadingBars.forEach(bar => {
+            if (bar.style.width !== '0%') {
+                bar.classList.remove('hidden');
+            }
+        });
     });
 });
 
-// Show Armory tab when firstTen is true
+// Unlock Armory at 10 heat
 function showArmoryTab() {
-    const armoryTabButton = document.querySelector('.tab-button[data-tab="armory-tab"]');
-    armoryTabButton.classList.remove('hidden');
+    dom.armoryTabButton.classList.remove('hidden');
 }
 
-function updateHeatAmount(newHeatAmount) {
-    heatAmount = newHeatAmount;
-    document.querySelector('.item-count').textContent = heatAmount;
-
-    // Update heat item-bar
-    const itemBar = document.querySelector('.item-bar');
-    const heatRatio = heatAmount / maxHeat;
-    const colorValue = Math.floor(255 * (1 - heatRatio));
-    itemBar.style.setProperty('--item-bar-color', `rgb(255, ${colorValue}, ${colorValue})`);
-    itemBar.style.width = `${heatRatio * 100}%`;
-
-    // Dispatch custom event
-    const event = new Event('heatAmountUpdated');
-    document.dispatchEvent(event);
+function formatAmount(value) {
+    const rounded = Math.round(value * 1000) / 1000;
+    if (Number.isInteger(rounded)) {
+        return String(rounded);
+    }
+    return rounded.toFixed(3);
 }
 
-function heatGenerate() {
-    const heatButton = document.querySelector('.heat-button');
-    const loadingBar = document.querySelector('.loading-bar');
-    const itemCount = document.querySelector('.item-count');
-    const itemBar = document.querySelector('.item-bar');
-   
-    heatButton.disabled = true;
-    document.documentElement.style.setProperty('--heat-time', `${heatTime}ms`);
-    loadingBar.style.transition = `width ${heatTime}ms linear`; // Enable transition
+function setResourceBar(bar, ratio, isHeat = false) {
+    const clampedRatio = Math.min(Math.max(ratio, 0), 1);
+    const colorValue = Math.floor(255 * (1 - clampedRatio));
+    const color = isHeat
+        ? `rgb(255, ${colorValue}, ${colorValue})`
+        : `rgb(${colorValue}, 255, ${colorValue})`;
+    bar.style.setProperty('--bar-color', color);
+    bar.style.width = `${clampedRatio * 100}%`;
+}
+
+function startTimedBar(loadingBar, durationMs, onComplete, hideOnComplete = false) {
+    loadingBar.style.transition = `width ${durationMs}ms linear`;
     loadingBar.style.width = '100%';
     loadingBar.classList.remove('hidden');
 
     setTimeout(() => {
-        updateHeatAmount(heatAmount + 1);
         loadingBar.style.width = '0%';
-        loadingBar.style.transition = 'none'; // Disable transition after completion
-
-        // Update item bar color based on heat generated
-        const heatRatio = heatAmount / maxHeat;
-        const colorValue = Math.floor(255 * (1 - heatRatio));
-        itemBar.style.setProperty('--item-bar-color', `rgb(255, ${colorValue}, ${colorValue})`);
-        
-        // Update item bar width based on heat generated
-        itemBar.style.width = `${heatRatio * 100}%`;
-
-        // Disable heat button if maxHeat is reached
-        if (heatAmount >= maxHeat) {
-            heatButton.disabled = true;          
-        } else {
-            heatButton.disabled = false;
+        loadingBar.style.transition = 'none';
+        if (hideOnComplete) {
+            loadingBar.classList.add('hidden');
         }
+        onComplete();
+    }, durationMs);
+}
 
-        // Enable Job Speed button if heatAmount >= upSpeedreq
-        if (heatAmount >= upSpeedreq) {
-            document.querySelector('.collapsible-content button:nth-child(1)').disabled = false;
-        }
+function updateSpeedButtonStates() {
+    dom.jobSpeedButton.disabled = heatAmount < upSpeedreq;
+    dom.tankSpeedButton.disabled = heatAmount < tankUpreq;
+    dom.stationSpeedButton.disabled = heatAmount < stationUpreq;
+}
 
-         // Set firstTen flag to true when heatAmount reaches or exceeds 10 for the first time
-         if (!firstTen && heatAmount >= 10) {
-            console.log("Heat amount reached 10 for the first time, showing collapsible button.");
+function getTankCapacityUpgradeCost() {
+    return Math.ceil(maxTanks * 0.6);
+}
+
+function updateTankCapacityButtonState() {
+    const upgradeCost = getTankCapacityUpgradeCost();
+    dom.tankCapacityButton.disabled = tankAmount < upgradeCost;
+    dom.tankCapacityLabel.innerHTML =
+        `Maximum Tank Capacity: ${maxTanks}<br>Upgrade needs: ${upgradeCost} Tank`;
+}
+
+function updateTankBar() {
+    setResourceBar(dom.tankBar, (tankAmount + tankProgress) / maxTanks);
+}
+
+function updateTankCount() {
+    const displayedTankAmount = Math.min(tankAmount + tankProgress, maxTanks);
+    dom.tankCount.textContent = formatAmount(displayedTankAmount);
+}
+
+function updateTankButtonState() {
+    const tankUnavailable = heatAmount < 10 || tankAmount >= maxTanks || tankGenerationInProgress;
+    dom.tankButton.disabled = tankUnavailable;
+    dom.tankButton.classList.toggle('heat-disabled', tankUnavailable);
+}
+
+function updateHeatAmount(newHeatAmount) {
+    heatAmount = newHeatAmount;
+    dom.itemCount.textContent = formatAmount(heatAmount);
+
+    if (!stationUnlocked && tankAmount >= 10) {
+        unlockStation();
+    }
+    if (!fluidUnlocked && heatAmount >= 1000) {
+        unlockFluid();
+    }
+
+    setResourceBar(dom.itemBar, heatAmount / maxHeat, true);
+    dom.heatButton.disabled = heatAmount >= maxHeat || heatGenerationInProgress;
+
+    updateTankButtonState();
+    updateSpeedButtonStates();
+    updateStationButtonState();
+    updateFluidButtonState();
+
+    document.dispatchEvent(new Event('heatAmountUpdated'));
+}
+
+function updateFluidAmount(newFluidAmount) {
+    fluidAmount = newFluidAmount;
+    dom.fluidCount.textContent = formatAmount(fluidAmount);
+    document.dispatchEvent(new Event('fluidAmountUpdated'));
+}
+
+function updateFluidButtonState() {
+    const fluidUnavailable = !fluidUnlocked
+        || heatAmount < fluidHeatCost
+        || fluidGenerationInProgress;
+    dom.fluidButton.disabled = fluidUnavailable;
+    dom.fluidButton.classList.toggle('heat-disabled', fluidUnavailable);
+}
+
+function fluidGenerate() {
+    if (!fluidUnlocked || heatAmount < fluidHeatCost || fluidGenerationInProgress) return;
+
+    fluidGenerationInProgress = true;
+    updateHeatAmount(heatAmount - fluidHeatCost);
+
+    startTimedBar(dom.fluidLoadingBar, fluidTime, () => {
+        fluidGenerationInProgress = false;
+        updateFluidAmount(fluidAmount + 1);
+        updateFluidButtonState();
+    }, true);
+}
+
+function updateTankAmount(newTankAmount) {
+    tankAmount = newTankAmount;
+    updateTankCount();
+    updateTankBar();
+
+    dom.heatCapacityButton.disabled = tankAmount < capacityreq;
+    updateTankCapacityButtonState();
+    updateTankButtonState();
+
+    if (!stationUnlocked && heatAmount >= 25) {
+        unlockStation();
+    }
+
+    updateStationButtonState();
+}
+
+function unlockStation() {
+    if (stationUnlocked) return;
+
+    stationUnlocked = true;
+    dom.stationGroup.classList.remove('hidden');
+    dom.stationProductionDetails.classList.remove('hidden');
+    updateStationButtonState();
+}
+
+function unlockFluid() {
+    if (fluidUnlocked) return;
+
+    fluidUnlocked = true;
+    dom.fluidGroup.classList.remove('hidden');
+    dom.fluidProductionDetails.classList.remove('hidden');
+}
+
+function stationButtonIsUnavailable() {
+    return !stationUnlocked
+        || heatAmount < 25
+        || stationAmount >= maxStations
+        || stationGenerationInProgress;
+}
+
+function updateStationButtonState() {
+    dom.stationButton.disabled = stationButtonIsUnavailable();
+}
+
+function updateStationAmount(newStationAmount) {
+    stationAmount = newStationAmount;
+    dom.stationCount.textContent = formatAmount(stationAmount);
+    document.dispatchEvent(new Event('stationAmountUpdated'));
+
+    setResourceBar(dom.stationBar, stationAmount / maxStations);
+    updateStationButtonState();
+}
+
+function stationGenerate() {
+    if (stationButtonIsUnavailable()) return;
+
+    stationGenerationInProgress = true;
+    updateHeatAmount(heatAmount - 25);
+
+    startTimedBar(dom.stationLoadingBar, stationTime, () => {
+        stationGenerationInProgress = false;
+        updateStationAmount(stationAmount + 1);
+    }, true);
+}
+
+function heatGenerate() {
+    if (heatAmount >= maxHeat || heatGenerationInProgress) return;
+
+    heatGenerationInProgress = true;
+    dom.heatButton.disabled = true;
+    document.documentElement.style.setProperty('--heat-time', `${heatTime}ms`);
+
+    startTimedBar(dom.loadingBar, heatTime, () => {
+        heatGenerationInProgress = false;
+        updateHeatAmount(Math.min(heatAmount + 1, maxHeat));
+
+        // Unlock Tanks and Armory when heatAmount reaches 10 for the first time
+        if (!firstTen && heatAmount >= 10) {
+            console.log('Heat amount reached 10 for the first time.');
             firstTen = true;
-            collapsibleButton.classList.remove('hidden');
-            collapsibleContainer.classList.remove('hidden');
-            document.querySelector('.tanks-group').classList.remove('hidden');
-            showArmoryTab(); // Show the Armory tab
-         }
-
-        // Show Tanks group when firstTen is true
-        if (firstTen) {
-            document.querySelector('.tanks-group').classList.remove('hidden');
+            tankLine = 5;
+            updateTankWorkerCount();
+            dom.tanksGroup.classList.remove('hidden');
+            dom.tankProductionDetails.classList.remove('hidden');
+            showArmoryTab();
         }
-
-        // Enable or grey out tank button based on heatAmount
-        const tankButton = document.querySelector('.tank-button');
-        if (heatAmount >= 10) {
-            tankButton.disabled = false;
-            tankButton.classList.remove('heat-disabled');
-        } else {
-            tankButton.disabled = true;
-            tankButton.classList.add('heat-disabled');
-        }
-    }, heatTime);
+    });
 }
 
 // Tank group logic
 function tankGenerate() {
-    const heatButton = document.querySelector('.heat-button');
-    const jobSpeedButton = document.querySelector('.collapsible-content button:nth-child(1)');
-    if (heatAmount < 10) {
-        console.log("Not enough heat to generate a tank.");
+    if (heatAmount < 10 || tankAmount >= maxTanks || tankGenerationInProgress) {
+        console.log('Tank generation is unavailable.');
         return;
     }
 
-    updateHeatAmount(heatAmount - 10); // Deduct 10 heat for tank generation
-    // Enable heat button if heatAmount < maxHeat
-    if (heatAmount < maxHeat) {
-        heatButton.disabled = false;
-        if (heatAmount < upSpeedreq) {
-            jobSpeedButton.disabled = true;
-        }
-    }
-
-    // Update heat group item bar
-    const itemBar = document.querySelector('.item-bar');
-    const heatRatio = heatAmount / maxHeat;
-    const colorValue = Math.floor(255 * (1 - heatRatio));
-    itemBar.style.setProperty('--item-bar-color', `rgb(255, ${colorValue}, ${colorValue})`);
-    itemBar.style.width = `${heatRatio * 100}%`;
-
-    const tankButton = document.querySelector('.tank-button');
-    const tankLoadingBar = document.querySelector('.tank-loading-bar');
-    const tankCount = document.querySelector('.tank-count');
-    const tankBar = document.querySelector('.tank-bar');       
-    
-    // Disable tank button during tank generation
-    tankButton.disabled = true;
-    tankButton.classList.add('heat-disabled');
-
+    tankGenerationInProgress = true;
+    updateHeatAmount(heatAmount - 10);
     document.documentElement.style.setProperty('--tank-time', `${tankTime}ms`);
-    tankLoadingBar.style.transition = `width ${tankTime}ms linear`; // Enable transition
-    tankLoadingBar.style.width = '100%';
-    tankLoadingBar.classList.remove('hidden');
 
-    setTimeout(() => {
-        const capacityButton = document.querySelector('.collapsible-content button:nth-child(3)');
-        tankAmount++;
-        tankCount.textContent = tankAmount;
-        tankLoadingBar.style.width = '0%';
-        tankLoadingBar.style.transition = 'none'; // Disable transition after completion
-                
-        // Update tank bar and other UI elements
-        const tankRatio = tankAmount / maxTanks;
-        const colorValue = Math.floor(255 * (1 - tankRatio));
-        tankBar.style.setProperty('--tank-bar-color', `rgb(${colorValue}, 255, ${colorValue})`);
-        tankBar.style.width = `${tankRatio * 100}%`;
-
-        // Enable or disable buttons based on updated values
-        if (heatAmount >= 10) {
-            tankButton.disabled = false;
-            tankButton.classList.remove('heat-disabled');
-        } else {
-            tankButton.disabled = true;
-            tankButton.classList.add('heat-disabled');
-        }
+    startTimedBar(dom.tankLoadingBar, tankTime, () => {
+        tankGenerationInProgress = false;
+        updateTankAmount(tankAmount + 1);
         console.log(`Tank Amount: ${tankAmount}, Capacity Requirement: ${capacityreq}`);
-        
-        if (tankAmount >= capacityreq) {
-           capacityButton.disabled = false;
-        }
-               
-    }, tankTime);
+    });
 }
 
-// Job Speed button logic
+function upgradeSpeed(type) {
+    const upgrade = speedUpgrades[type];
+    if (!upgrade.canAfford()) return;
+
+    updateHeatAmount(heatAmount - upgrade.getCost());
+    const { time, cost, title, costTitle } = upgrade.apply();
+    upgrade.label.innerHTML = `${title}: ${(time / 1000).toFixed(2)}s<br>${costTitle}: ${cost}`;
+    upgrade.button.disabled = !upgrade.canAfford();
+}
+
+// Heat production Job Speed button logic
 function jobSpeedUP() {
-    const jobSpeedButton = document.querySelector('.collapsible-content button:nth-child(1)');
-    const tankButton = document.querySelector('.tank-button');
-    // Check if heatAmount is sufficient for Job Speed upgrade
-    if (heatAmount < upSpeedreq) {
-        console.log("Not enough heat to upgrade job speed.");
+    upgradeSpeed('heat');
+}
+
+function tankSpeedUP() {
+    upgradeSpeed('tank');
+}
+
+function stationSpeedUP() {
+    upgradeSpeed('station');
+}
+
+function increaseTankCapacity() {
+    const upgradeCost = getTankCapacityUpgradeCost();
+    if (tankAmount < upgradeCost) {
+        console.log('Not enough tanks to upgrade tank capacity.');
         return;
     }
 
-    updateHeatAmount(heatAmount - upSpeedreq); // Deduct heat required for the upgrade
-    upSpeedreq += 1; // Increment the requirement for the next upgrade
-    if (heatTime >= 50) { heatTime -= 250; } // Reduce heatTime, but ensure it doesn't go below 500ms
-    console.log(`Job speed upgraded! New heat time: ${heatTime}ms`);
-
-    // Update heat group item bar
-    const itemCount = document.querySelector('.item-count');
-    const itemBar = document.querySelector('.item-bar');
-    itemCount.textContent = heatAmount;
-    const heatRatio = heatAmount / maxHeat;
-    const colorValue = Math.floor(255 * (1 - heatRatio));
-    itemBar.style.setProperty('--item-bar-color', `rgb(255, ${colorValue}, ${colorValue})`);
-    itemBar.style.width = `${heatRatio * 100}%`;
-
-    // Update Job Speed button label
-    const jobSpeedLabel = document.querySelector('.job-speed-label');
-    jobSpeedLabel.innerHTML = `Heat Generation: ${(heatTime / 1000).toFixed(2)}s<br>Upgrade Needs: ${upSpeedreq}`;
-
-    // Disable Job Speed button if heatAmount < upSpeedreq
-    if (heatAmount < upSpeedreq) {
-        jobSpeedButton.disabled = true;
-    }
-
-    // Enable heat button if heatAmount < maxHeat
-    const heatButton = document.querySelector('.heat-button');
-    if (heatAmount < maxHeat) {
-        heatButton.disabled = false;
-    }
-
-    // Disable Tank button if heatAmount < 10
-    if (heatAmount < 10) {
-        tankButton.disabled = true;
-        tankButton.classList.add('heat-disabled');}
-
-    }
+    maxTanks = Math.round(maxTanks * 1.85);
+    updateTankAmount(tankAmount - upgradeCost);
+}
 
 // Capacity button logic
-function increaseHeatcap() {   
-    const tankCount = document.querySelector('.tank-count');
-    const capacityButton = document.querySelector('.collapsible-content button:nth-child(3)');
-    const heatCapacityLabel = document.querySelector('.heat-capacity-label');
-    tankAmount -= capacityreq; // Deduct tanks required for capacity increase
-    capacityreq += 1; // Increment capacity requirement
-    maxHeat += 1; // Increase max heat capacity
-    console.log("New max heat capacity =", maxHeat);
-
-    // Disable Capacity button if tankAmount < capacityreq
+function increaseHeatcap() {
     if (tankAmount < capacityreq) {
-        capacityButton.disabled = true;
+        console.log('Not enough tanks to increase heat capacity.');
+        return;
     }
 
-    // Update heat capacity label
-    heatCapacityLabel.innerHTML = `Maximum Heat Capacity: ${maxHeat}<br>Upgrade needs: ${capacityreq} Tank`;
+    tankAmount -= capacityreq;
+    capacityreq = Math.floor(capacityreq * 1.325);
+    maxHeat = Math.round(maxHeat * 1.35);
+    console.log('New max heat capacity =', maxHeat);
 
-    // Update tank bar
-    tankCount.textContent = tankAmount;
-    const tankBar = document.querySelector('.tank-bar');
-    const tankRatio = tankAmount / maxTanks;
-    const colorValue = Math.floor(255 * (1 - tankRatio));
-    tankBar.style.setProperty('--tank-bar-color', `rgb(${colorValue}, 255, ${colorValue})`);
-    tankBar.style.width = `${tankRatio * 100}%`;
+    dom.heatCapacityLabel.innerHTML = `Maximum Heat Capacity: ${maxHeat}<br>Upgrade needs: ${capacityreq} Tank`;
+
+    updateHeatAmount(heatAmount);
+    updateTankAmount(tankAmount);
+}
+
+function updateAutomationTimer() {
+    if (automationTimer === null && (heatWorkers > 0 || tankWorkers > 0 || fluidWorkers > 0)) {
+        automationTimer = setInterval(runAutomationTick, automationTickTime);
+    } else if (automationTimer !== null && heatWorkers === 0 && tankWorkers === 0 && fluidWorkers === 0) {
+        clearInterval(automationTimer);
+        automationTimer = null;
+    }
+}
+
+function runAutomationTick() {
+    if (heatWorkers > 0 && heatAmount < maxHeat) {
+        const workerRateMultiplier = getWorkerRateMultiplier(heatWorkers);
+        const heatPerTick = workerRateMultiplier * heatWorkerBaseRate * (5000 / heatTime) * automationTickTime / 500;
+        updateHeatAmount(Math.min(heatAmount + heatPerTick, maxHeat));
+    }
+
+    if (fluidUnlocked && fluidAutomationEnabled && fluidWorkers > 0) {
+        const workerRateMultiplier = getWorkerRateMultiplier(fluidWorkers);
+        const fluidPerTick = workerRateMultiplier * heatWorkerBaseRate * (30000 / fluidTime) * automationTickTime / 500;
+        updateFluidAmount(fluidAmount + fluidPerTick);
+    }
+
+    if (tankAutomationEnabled && tankWorkers > 0 && !tankGenerationInProgress) {
+        let tanksProduced = 0;
+        if (tankAmount >= maxTanks) {
+            tankProgress = 0;
+        } else if (heatAmount >= 10) {
+            tankProgress += tankWorkers * tankAutomationRate * automationTickTime / 1000;
+
+            while (tankProgress >= 1 && tankAmount < maxTanks && heatAmount >= 10) {
+                tankProgress--;
+                heatAmount -= 10;
+                tankAmount++;
+                tanksProduced++;
+            }
+            if (tankProgress < 1e-9) tankProgress = 0;
+
+            if (tanksProduced > 0) {
+                updateHeatAmount(heatAmount);
+                if (tankAmount >= maxTanks) tankProgress = 0;
+                updateTankAmount(tankAmount);
+            }
+        }
+
+        if (tanksProduced === 0) {
+            updateTankCount();
+            updateTankBar();
+            dom.tankBar.style.transition = `width ${automationTickTime}ms linear`;
+        }
+    }
+}
+
+function getWorkerRateMultiplier(workerCount) {
+    if (workerCount <= 0) return 0;
+    if (heatEfficiency === 1) return workerCount;
+    return (1 - Math.pow(heatEfficiency, workerCount)) / (1 - heatEfficiency);
 }

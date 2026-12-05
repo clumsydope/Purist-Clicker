@@ -2,276 +2,222 @@ body {
     font-family: Arial, sans-serif;
     margin: 0;
     padding: 0;
-    width: 100vw; /* Full viewport width */
-    height: 100vh; /* Full viewport height */
+    width: 100vw;
+    height: 100vh;
     box-sizing: border-box;
 }
 
-.heatgroup {
-    width: 90%; /* Adjust width to fit within the screen */
-    max-width: 1200px; /* Optional: Set a maximum width */
-    margin: 0 auto;
-    padding: 20px;
-    border: 2px solid #ccc;
-    border-radius: 3px;
-    text-align: center;
-    display: flex;
-    align-items: flex-start;
-}
-
-.left-section {
-    flex: 0 0 auto;
-    margin-right: 20px;
-}
-
-.right-section {
-    flex: 1 1 auto;
-} /* Added missing closing brace */
-
-.heat-button {
-    height: 35px;
-    width: 80px;
-    align-self: auto;
-    margin-bottom: 10px auto;
-    background-color: red;
-    color: white;
-    border-radius: 5px;
-    cursor: pointer;
-}
-
-.heat-button:disabled {
-    background-color: #ffcccc; /* Lighter red to indicate disabled state */
-    cursor: not-allowed;
-}
-
-.item-bar-container {
-    position: relative;
-    width: 100%;
-    height: 20px;
-    background-color: #e0e0e0; /* Grey background bar */
-    border: 1px solid #ccc;
-    border-radius: 5px;
-    margin-bottom: 5px;
-    width: 100%; /* Ensure the item bar takes full width */
-}
-
-.item-bar {
-    position: absolute;
-    height: 20px;
-    background-color: var(--item-bar-color, #f3f3f3); /* Use CSS variable for color */
-    border-radius: 5px;
-    width: 0%; /* Ensure the width starts at 0% */
-}
-
-.item-count {
-    position: absolute;
-    right: 10px;
-    top: 50%;
-    transform: translateY(-50%);
-}
-
-.loading-bar {
-    width: 0%; /* Ensure the width starts at 0% */
-    height: 10px;
-    background-color: #4caf50;
-    border-radius: 5px;
-    margin-top: 5px; /* Adjust this value as needed */
-    transition: width var(--heat-time, 0ms) linear; /* Add transition for width */
-}
-
 .hidden {
-    display: none;
-    max-height: 0; /* Collapse the element */
-    overflow: hidden; /* Hide overflowing content */
-}
-
-.collapsible {    
-    width: 90%; /* Adjust width to fit within the screen */
-    max-width: 1200px; /* Optional: Set a maximum width */ 
-    height: 12px;
-    padding: 20px;
-    display: flex;
-    flex: 1 1 auto;   
-    overflow-y: hidden;      
-    margin: 0px auto; 
-    font-size: 16px;
-    cursor: pointer;
-    border: none;
-    text-align: space-between;
-    outline: none;
-    background-color: #f1f1f1;    
-}
-.collapsible.hidden {
-    display: none;
-}
-
-.collapsible-content {
-    margin-top: 10px;  
-    display: flex; /* Add flexbox for even spacing */
-    justify-content: space-between; /* Spread buttons evenly */
-    transition: max-height 0.2s ease-in-out;
-    overflow: hidden;
-    max-height: 300px; /* Default expanded height */
-}
-
-.collapsible-content.hidden {
-    max-height: 0; /* Collapse the content */
-}
-
-.collapsible-content:not(.hidden) {
-    max-height: 300px; /* Adjust as needed for visible state */
-}
-
-.collapsible-content button {
-    width: 100px; /* Set uniform width */
-    height: 40px; /* Set uniform height */
-}
-
-
-
-.collapsible-container {
-    width: 90%; /* Adjust width to fit within the screen */
-    max-width: 1200px; /* Optional: Set a maximum width */
-    margin: 0 auto;
-    padding: 20px;
-    border: 2px solid #ccc;
-    border-radius: 3px;
-    text-align: center;    
-    align-items: space-between;
-    transition: max-height 0.2s ease-in-out;
-    justify-items: space-between;
-    max-height: 300px; /* Default expanded height */
-    overflow: hidden; /* Hide overflowing content */
-}
-
-.collapsible-container.hidden {
     display: none;
     max-height: 0;
     overflow: hidden;
 }
 
-.job-speed-label {
-    font-size: 10px;
-    margin-left: 10px; /* Add spacing between button and label */
-    text-align: left;
-    line-height: 1.2; /* Adjust line height for better readability */
-    display: flex;
-    align-items: center; /* Align vertically with the button */
-}
-
-.heat-capacity-label {
-    font-size: 10px; /* Set font size to 10px */
-    margin-left: 10px; /* Add spacing between button and label */
-    text-align: left;
-    line-height: 1.2; /* Adjust line height for better readability */
-    display: flex;
-    align-items: center; /* Align vertically with the button */
-}
-
-.tanks-group {
-    width: 90%; /* Adjust width to fit within the screen */
-    max-width: 1200px; /* Optional: Set a maximum width */
-    margin: 10px auto 0; /* 10px distance from the collapsible container */
+.production-group {
+    width: 95vw;
+    max-width: 1080px;
+    margin: 10px auto 0;
     padding: 20px;
     border: 2px solid #ccc;
     border-radius: 3px;
     text-align: center;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
+    justify-content: space-between;
 }
 
-.tank-button {
+.production-group[data-resource="heat"] {
+    margin-top: 0;
+    padding-right: 30px;
+}
+
+.production-group.hidden,
+.resource-details.hidden {
+    display: none;
+}
+
+.resource-left {
+    flex: 0 0 auto;
+    margin-right: 20px;
+}
+
+.resource-main {
+    flex: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    position: relative;
+    transition: flex 0.3s ease;
+}
+
+.production-group[data-resource="heat"] .resource-main {
+    flex: 5;
+}
+
+.automation-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-left: 4px;
+}
+
+.production-group[data-resource="heat"] .automation-section {
+    flex: 1;
+    align-items: flex-end;
+}
+
+.production-group[data-resource="tank"] .resource-main > .automation-section {
+    align-self: stretch;
+    flex: 0 0 auto;
+}
+
+.resource-button {
     height: 35px;
     width: 80px;
-    align-self: auto;
-    margin-bottom: 10px auto;
-    background-color: blue;
     color: white;
     border-radius: 5px;
     cursor: pointer;
 }
 
-.tank-button:disabled {
-    background-color: #cccccc; /* Grey out the button */
-    cursor: not-allowed; /* Hide the cursor */
+.resource-button:disabled {
+    background-color: #cccccc;
+    cursor: not-allowed;
 }
 
-.tank-button.heat-disabled {
-    background-color: #e0e0e0; /* Lighter grey to indicate insufficient heat */
-    cursor: not-allowed; /* Show not-allowed cursor */
+[data-resource="heat"] .resource-button {
+    background-color: red;
 }
 
-.tank-bar-container {
+[data-resource="heat"] .resource-button:disabled {
+    background-color: #ffcccc;
+}
+
+[data-resource="tank"] .resource-button {
+    background-color: blue;
+}
+
+[data-resource="station"] .resource-button {
+    background-color: #663399;
+}
+
+[data-resource="fluid"] .resource-button {
+    background-color: #008b8b;
+}
+
+[data-resource="tank"] .resource-button.heat-disabled,
+[data-resource="fluid"] .resource-button.heat-disabled {
+    background-color: #e0e0e0;
+    cursor: not-allowed;
+}
+
+.resource-bar-container {
     position: relative;
     width: 100%;
     height: 20px;
-    background-color: #e0e0e0; /* Grey background bar */
+    background-color: #766776;
     border: 1px solid #ccc;
     border-radius: 5px;
-    margin-bottom: 5px;
-    width: 100%; /* Ensure the tank bar takes full width */
+    margin-bottom: 3px;
 }
 
-.tank-bar {
+.resource-bar {
     position: absolute;
     height: 20px;
-    background-color: var(--tank-bar-color, #f3f3f3); /* Use CSS variable for color */
     border-radius: 5px;
-    width: 0%; /* Ensure the width starts at 0% */
+    width: 0%;
+    background-color: var(--bar-color, #f3f3f3);
 }
 
-.tank-count {
+[data-resource="heat"] .resource-bar {
+    transition: width 100ms linear;
+}
+
+.resource-count {
     position: absolute;
     right: 10px;
     top: 50%;
     transform: translateY(-50%);
 }
 
-.tank-loading-bar {
-    width: 0%; /* Ensure the width starts at 0% */
+.resource-loading-bar {
+    width: 0%;
     height: 10px;
     background-color: #4caf50;
     border-radius: 5px;
-    margin-top: 5px; /* Adjust this value as needed */
-    transition: width var(--tank-time, 0ms) linear; /* Add transition for width */
+    margin-top: 3px;
 }
 
-.tanks-group.hidden {
-    display: none;
+[data-resource="heat"] .resource-loading-bar {
+    transition: width var(--heat-time, 0ms) ease-out;
 }
 
-.tank {
-    width: 100px;
-    height: 50px;
-    background-color: #e0e0e0;
-    border: 1px solid #ccc;
-    border-radius: 5px;
+[data-resource="tank"] .resource-loading-bar,
+[data-resource="station"] .resource-loading-bar,
+[data-resource="fluid"] .resource-loading-bar {
+    transition: width var(--tank-time, 0ms) linear;
+}
+
+.resource-details {
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    animation: ease-in 0.45s;
+    font-size: 12px;
+    width: 95vw;
+    max-width: 1080px;
+    margin: 10px auto 0;
+    box-sizing: border-box;
+}
+
+.details-grid {
+    padding: 20px;
+    border: #654321 3px solid;
+    border-radius: 2px;
+    margin-top: 10px;
+    display: flex;
+    justify-content: flex-start;
     align-items: center;
-    font-size: 14px;
-    font-weight: bold;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.details-grid button {
+    width: 100px;
+    height: 40px;
+    cursor: pointer;
+}
+
+.details-grid button:disabled {
+    cursor: not-allowed;
+}
+
+.details-grid span {
+    font-size: 10px;
+    text-align: left;
+    line-height: 1.2;
 }
 
 .tabs {
+    height: 44px;
     display: flex;
-    justify-content: flex-start; /* Align tabs to the left */
+    justify-content: flex-start;
     margin-bottom: 20px;
 }
 
 .tab-button {
     padding: 10px 20px;
     margin: 0 5px;
-    border: none; /* Remove border */
-    border-radius: 0; /* Remove border radius */
-    background-color: rgb(255,255,255); 
-    color: inherit; /* Inherit text color from body */
-    font-size: inherit; /* Inherit font size from body */
+    border: none;
+    border-radius: 0;
+    background-color: rgb(255, 255, 255);
+    color: inherit;
+    font-size: inherit;
     cursor: pointer;
 }
 
 .tab-button.active {
-    background-color: #ddd; /* Slightly highlight active tab */
+    background-color: #ddd;
     font-weight: bold;
 }
 
@@ -302,6 +248,9 @@ body {
 .worker-group .left-section {
     flex: 0 0 auto;
     margin-right: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
 }
 
 .worker-group .right-section {
@@ -323,36 +272,36 @@ body {
     cursor: not-allowed;
 }
 
+.worker-cost-label {
+    font-size: 10px;
+    line-height: 1.2;
+}
+
 .worker-bar-container {
     position: relative;
     width: 100%;
     height: 20px;
-    background-color: #e0e0e0; /* Grey background bar */
+    background-color: #e0e0e0;
     border: 1px solid #ccc;
     border-radius: 5px;
     margin-bottom: 5px;
 }
 
 .worker-bar {
-    position: relative;
+    position: absolute;
     height: 20px;
-    background-color: #4caf50; /* Green bar for workers */
+    background-color: var(--item-bar-color, #4caf50);
     border-radius: 5px;
-    width: 0%; /* Ensure the width starts at 0% */
-    display: flex;
-    justify-content: flex-end; /* Align the worker count to the right */
-    align-items: center; /* Vertically align the worker count */
-    color: white; /* Make the text color white for visibility */
-    font-weight: bold;
-    padding-right: 10px; /* Add padding for spacing */
+    width: 0%;
 }
 
 .worker-count {
-    position: absolute; /* Ensure it stays inside the worker bar */
-    font-size: 14px;
-    right: 10px; 
+    position: absolute;
+    right: 10px;
     top: 50%;
     transform: translateY(-50%);
+    font-size: 14px;
+    font-weight: bold;
 }
 
 .worker-loading-bar {
@@ -368,20 +317,50 @@ body {
     display: none;
 }
 
-.worker-count {
-    font-size: 16px;
+.worker-availability {
+    margin-left: auto;
+    padding: 0 10px;
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    text-align: right;
+}
+
+.worker-availability img {
+    min-height: 48px;
+    object-fit:fill;
+}
+
+.assign-worker-buttons:not(.hidden) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
     margin-top: 10px;
 }
 
-.worker-loading-bar {
-    width: 0%;
-    height: 10px;
+.worker-assignment-controls {
+    display: flex;
+    gap: 5px;
+}
+
+.worker-assign-count {
+    text-align: center;
+}
+
+.worker-assign-button {
+    height: 25px;
+    width: 25px;
     background-color: #4caf50;
+    color: white;
+    border: none;
     border-radius: 5px;
-    margin-top: 10px;
-    transition: width var(--worker-time, 0ms) linear;
+    cursor: pointer;
 }
 
-.worker-loading-bar.hidden {
-    display: none;
+.worker-assign-button:disabled {
+    background-color: #cccccc;
+    cursor: not-allowed;
 }
